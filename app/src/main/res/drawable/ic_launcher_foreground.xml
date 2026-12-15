@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Photo frame -->
+    <path
+        android:pathData="M37,31 H71 A5,5 0 0 1 76,36 V64 A5,5 0 0 1 71,69 H37 A5,5 0 0 1 32,64 V36 A5,5 0 0 1 37,31 Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#b4befe"
+        android:strokeWidth="3.5"
+        android:strokeLineJoin="round" />
+
+    <!-- Sun -->
+    <path
+        android:pathData="M45,40 A4,4 0 1 0 45,48 A4,4 0 1 0 45,40 Z"
+        android:fillColor="#b4befe" />
+
+    <!-- Mountains -->
+    <path
+        android:pathData="M37,63 L47,51 L55,60 L61,54 L71,65"
+        android:fillColor="#00000000"
+        android:strokeColor="#b4befe"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- Clock badge -->
+    <path
+        android:pathData="M74,61 A14,14 0 1 0 74,89 A14,14 0 1 0 74,61 Z"
+        android:fillColor="#1e1e2e"
+        android:strokeColor="#b4befe"
+        android:strokeWidth="3.5" />
+    <path
+        android:pathData="M74,68 V75 L79,78"
+        android:fillColor="#00000000"
+        android:strokeColor="#b4befe"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

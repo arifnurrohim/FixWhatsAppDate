@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.FixWhatsApp" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/base</item>
+        <item name="android:colorBackground">@color/base</item>
+        <item name="android:colorAccent">@color/lavender</item>
+        <item name="android:statusBarColor">@color/mantle</item>
+        <item name="android:navigationBarColor">@color/crust</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:dialogTheme">@style/Theme.FixWhatsApp.Dialog</item>
+        <item name="android:alertDialogTheme">@style/Theme.FixWhatsApp.Dialog</item>
+    </style>
+
+    <style name="Theme.FixWhatsApp.Dialog" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">@color/lavender</item>
+        <item name="android:windowBackground">@color/mantle</item>
+        <item name="android:colorBackground">@color/mantle</item>
+    </style>
+</resources>

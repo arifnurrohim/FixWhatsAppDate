@@ -1,0 +1,7 @@
+build/
+*.apk
+*.idsig
+release.keystore
+env_fixwhatsapp
+.gradle/
+local.properties
