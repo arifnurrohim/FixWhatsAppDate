@@ -33,6 +33,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -65,6 +66,7 @@ public class MainActivity extends Activity {
     private Switch backupSwitch;
     private Button scanButton;
     private Button fixButton;
+    private Button restoreButton;
     private ProgressBar progressBar;
 
     private final ArrayList<String> logLines = new ArrayList<>();
@@ -74,7 +76,7 @@ public class MainActivity extends Activity {
     private WhatsAppFixer.ScanResult lastScan;
     private boolean busy = false;
     private boolean lastAccessGranted = false;
-    private String appVersion = "1.0.1";
+    private String appVersion = "1.0.2";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -356,8 +358,22 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(54));
         fixLp.topMargin = dp(10);
         container.addView(fixButton, fixLp);
+
+        restoreButton = new Button(this);
+        restoreButton.setText("Restore Backup");
+        restoreButton.setAllCaps(false);
+        restoreButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        restoreButton.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        restoreButton.setGravity(Gravity.CENTER);
+        restoreButton.setStateListAnimator(null);
+        restoreButton.setOnClickListener(v -> startRestorePicker());
+        LinearLayout.LayoutParams restoreLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(54));
+        restoreLp.topMargin = dp(10);
+        container.addView(restoreButton, restoreLp);
         applyButtonStyle(scanButton, true, true);
         applyButtonStyle(fixButton, false, false);
+        applyButtonStyle(restoreButton, false, true);
 
         // Progress card
         LinearLayout progressCard = card(16);
@@ -478,6 +494,7 @@ public class MainActivity extends Activity {
                 + "3. Extracts the date and time from the WhatsApp filename.\n"
                 + "4. Copies the photos to whatsapp_backup_exif/<timestamp> when backup is enabled.\n"
                 + "5. Writes the EXIF date fields and syncs the file modification time to the same date.\n\n"
+                + "Restore Backup lists snapshots in whatsapp_backup_exif and copies a chosen backup back to the original locations, including EXIF dates and file timestamps.\n\n"
                 + "Files are changed in place, so All files access is required. Images whose names contain no valid date are skipped and reported in the log.");
         aboutBody.setTextColor(getColor(R.color.subtext1));
         aboutBody.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
@@ -579,8 +596,10 @@ public class MainActivity extends Activity {
     private void updateButtons() {
         boolean scanEnabled = !busy;
         boolean fixEnabled = !busy && lastScan != null && !lastScan.fixable.isEmpty();
+        boolean restoreEnabled = !busy;
         applyButtonStyle(scanButton, true, scanEnabled);
         applyButtonStyle(fixButton, false, fixEnabled);
+        applyButtonStyle(restoreButton, false, restoreEnabled);
         backupSwitch.setEnabled(!busy);
     }
 
@@ -807,6 +826,134 @@ public class MainActivity extends Activity {
                 activeScan.fixable.clear();
                 activeScan.dates.clear();
                 lastScan = activeScan;
+                updateButtons();
+            });
+        });
+    }
+
+    private void startRestorePicker() {
+        if (busy) {
+            return;
+        }
+        if (!hasStorageAccess()) {
+            updatePermissionUi(false);
+            log("Storage access is required before restoring.");
+            requestStorageAccess();
+            return;
+        }
+        busy = true;
+        updateButtons();
+        progressBar.setIndeterminate(true);
+        statusText.setText("Looking for backups...");
+        executor.execute(() -> {
+            List<WhatsAppFixer.BackupSnapshot> backups = WhatsAppFixer.listBackups();
+            runOnUiThread(() -> {
+                if (isDestroyed()) {
+                    return;
+                }
+                busy = false;
+                progressBar.setIndeterminate(false);
+                progressBar.setMax(100);
+                progressBar.setProgress(0);
+                updateButtons();
+                if (backups.isEmpty()) {
+                    statusText.setText("No backups found");
+                    log("No backups found in " + WhatsAppFixer.BACKUP_BASE.getAbsolutePath());
+                    return;
+                }
+                statusText.setText(backups.size() + " backup"
+                        + (backups.size() == 1 ? "" : "s")
+                        + " found. Choose one to restore.");
+                String[] labels = new String[backups.size()];
+                for (int i = 0; i < backups.size(); i++) {
+                    WhatsAppFixer.BackupSnapshot snapshot = backups.get(i);
+                    labels[i] = snapshot.name + "  ·  " + snapshot.fileCount + " file"
+                            + (snapshot.fileCount == 1 ? "" : "s");
+                }
+                new AlertDialog.Builder(this)
+                        .setTitle("Restore Backup")
+                        .setItems(labels, (dialog, which) -> confirmRestore(backups.get(which)))
+                        .setNegativeButton("Cancel", null)
+                        .show();
+            });
+        });
+    }
+
+    private void confirmRestore(WhatsAppFixer.BackupSnapshot snapshot) {
+        if (busy) {
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Restore backup?")
+                .setMessage("Restore " + snapshot.fileCount + " file"
+                        + (snapshot.fileCount == 1 ? "" : "s") + " from " + snapshot.name + "?\n\n"
+                        + "Existing images at the original locations will be overwritten with the backup copies, including EXIF dates and file modification times.\n\n"
+                        + "Source: " + snapshot.directory.getAbsolutePath())
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Restore", (dialog, which) -> startRestore(snapshot))
+                .show();
+    }
+
+    private void startRestore(WhatsAppFixer.BackupSnapshot snapshot) {
+        if (busy) {
+            return;
+        }
+        if (!hasStorageAccess()) {
+            updatePermissionUi(false);
+            log("Storage access is required before restoring.");
+            return;
+        }
+        busy = true;
+        updateButtons();
+        log("");
+        log("=== Restore started ===");
+        progressBar.setIndeterminate(false);
+        progressBar.setMax(snapshot.fileCount);
+        progressBar.setProgress(0);
+        statusText.setText("Restoring backup " + snapshot.name + "...");
+        final WhatsAppFixer.ScanResult activeScan = lastScan;
+        final long started = System.currentTimeMillis();
+
+        executor.execute(() -> {
+            WhatsAppFixer.RestoreResult result = WhatsAppFixer.restore(
+                    snapshot.directory, activeScan, this::log,
+                    (current, total, name) -> runOnUiThread(() -> {
+                        if (busy && total > 0) {
+                            progressBar.setMax(total);
+                            progressBar.setProgress(Math.min(total, current));
+                            statusText.setText("Restoring " + Math.min(total, current + 1)
+                                    + " of " + total + " · " + name);
+                        }
+                    }));
+
+            runOnUiThread(() -> {
+                if (isDestroyed()) {
+                    return;
+                }
+                busy = false;
+                long elapsed = System.currentTimeMillis() - started;
+                progressBar.setIndeterminate(false);
+                if (result.abortMessage != null) {
+                    statusText.setText(result.abortMessage);
+                    log("Aborted: " + result.abortMessage);
+                    progressBar.setMax(100);
+                    progressBar.setProgress(0);
+                    updateButtons();
+                    return;
+                }
+                log("=== Restore finished in " + formatSeconds(elapsed) + " ===");
+                progressBar.setMax(100);
+                progressBar.setProgress(100);
+                statusText.setText("Restored " + result.restored
+                        + " · Errors " + result.errors
+                        + " · Skipped " + result.skipped
+                        + " · " + formatSeconds(elapsed));
+                lastScan = null;
+                statTotal.setText("—");
+                statMissing.setText("—");
+                statFixable.setText("—");
+                statUnfixable.setText("—");
+                pathText.setText("Not scanned yet");
                 updateButtons();
             });
         });

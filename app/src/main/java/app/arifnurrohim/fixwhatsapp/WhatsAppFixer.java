@@ -4,10 +4,12 @@ import android.media.ExifInterface;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
@@ -15,6 +17,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -123,6 +126,28 @@ public final class WhatsAppFixer {
         public int skipped;
         public int timestampErrors;
         public File backupDir;
+        public String abortMessage;
+        public long elapsedMs;
+    }
+
+    public static final class BackupSnapshot {
+        public final File directory;
+        public final String name;
+        public final int fileCount;
+        public final long lastModified;
+
+        BackupSnapshot(File directory, String name, int fileCount, long lastModified) {
+            this.directory = directory;
+            this.name = name;
+            this.fileCount = fileCount;
+            this.lastModified = lastModified;
+        }
+    }
+
+    public static final class RestoreResult {
+        public int restored;
+        public int errors;
+        public int skipped;
         public String abortMessage;
         public long elapsedMs;
     }
@@ -425,6 +450,7 @@ public final class WhatsAppFixer {
         log.log("Total files to backup: " + files.size());
 
         String storagePrefix = STORAGE_ROOT.getAbsolutePath();
+        StringBuilder manifest = new StringBuilder();
         int copied = 0;
         for (int i = 0; i < files.size(); i++) {
             File source = files.get(i);
@@ -446,17 +472,27 @@ public final class WhatsAppFixer {
                     throw new IOException("Cannot create backup directory");
                 }
                 copyFile(source, dest);
+                appendManifestEntry(manifest, backupDir, dest, source);
                 copied++;
             } catch (Exception e) {
                 log.log("  Warning: Could not backup " + source.getName() + ": " + messageOf(e));
                 try {
                     File fallback = uniqueDestination(new File(backupDir, source.getName()));
                     copyFile(source, fallback);
+                    appendManifestEntry(manifest, backupDir, fallback, source);
                     copied++;
                 } catch (Exception ignored) {
                     // Logged above, keep going like the original script.
                 }
             }
+        }
+
+        File manifestFile = new File(backupDir, "restore_manifest.tsv");
+        try (OutputStreamWriter writer = new OutputStreamWriter(
+                new FileOutputStream(manifestFile), StandardCharsets.UTF_8)) {
+            writer.write(manifest.toString());
+        } catch (Exception e) {
+            log.log("Warning: could not write restore_manifest.tsv: " + messageOf(e));
         }
 
         File infoFile = new File(backupDir, "backup_info.txt");
@@ -473,6 +509,217 @@ public final class WhatsAppFixer {
 
         log.log("Backup completed: " + copied + " files backed up");
         return backupDir;
+    }
+
+    public static List<BackupSnapshot> listBackups() {
+        List<BackupSnapshot> backups = new ArrayList<>();
+        File[] children = BACKUP_BASE.listFiles();
+        if (children == null) {
+            return backups;
+        }
+        for (File child : children) {
+            if (!child.isDirectory()) {
+                continue;
+            }
+            int count = countJpegs(child);
+            if (count > 0) {
+                backups.add(new BackupSnapshot(child, child.getName(), count, child.lastModified()));
+            }
+        }
+        Collections.sort(backups, (a, b) -> {
+            int byName = b.name.compareTo(a.name);
+            if (byName != 0) {
+                return byName;
+            }
+            return Long.compare(b.lastModified, a.lastModified);
+        });
+        return backups;
+    }
+
+    public static RestoreResult restore(File backupDir, ScanResult scan,
+                                        Logger log, ProgressListener progress) {
+        long started = System.currentTimeMillis();
+        RestoreResult result = new RestoreResult();
+        if (backupDir == null || !backupDir.exists() || !backupDir.isDirectory()) {
+            result.abortMessage = "Backup folder not found";
+            log.log("ERROR: " + result.abortMessage);
+            result.elapsedMs = System.currentTimeMillis() - started;
+            return result;
+        }
+
+        log.log("Restoring backup from: " + backupDir.getAbsolutePath());
+        List<File> backupFiles = new ArrayList<>();
+        collectBackupJpegs(backupDir, backupFiles);
+        if (backupFiles.isEmpty()) {
+            result.abortMessage = "No image files found in backup";
+            log.log("ERROR: " + result.abortMessage);
+            result.elapsedMs = System.currentTimeMillis() - started;
+            return result;
+        }
+        Map<String, String> manifest = readManifest(new File(backupDir, "restore_manifest.tsv"));
+        log.log("Found " + backupFiles.size() + " files in backup");
+        log.log("Restoring " + backupFiles.size() + " images...");
+
+        int total = backupFiles.size();
+        for (int i = 0; i < total; i++) {
+            File backupFile = backupFiles.get(i);
+            if (progress != null) {
+                progress.onProgress(i, total, backupFile.getName());
+            }
+            String relative = relativePath(backupDir, backupFile);
+            File target = null;
+            String mapped = manifest.get(relative);
+            if (mapped != null && !mapped.trim().isEmpty()) {
+                target = new File(mapped);
+            } else if (relative.indexOf(File.separatorChar) >= 0) {
+                target = new File(STORAGE_ROOT, relative);
+            } else {
+                target = findImageByName(backupFile.getName(), scan);
+            }
+
+            if (target == null) {
+                result.skipped++;
+                log.log("[" + (i + 1) + "/" + total + "] Skipped (unknown original path): "
+                        + backupFile.getName());
+                continue;
+            }
+            log.log("[" + (i + 1) + "/" + total + "] " + backupFile.getName()
+                    + " -> " + target.getAbsolutePath());
+            try {
+                copyFile(backupFile, target);
+                result.restored++;
+                log.log("  Restored");
+            } catch (Exception e) {
+                result.errors++;
+                log.log("  Error: " + messageOf(e));
+            }
+            if (progress != null && i == total - 1) {
+                progress.onProgress(total, total, backupFile.getName());
+            }
+        }
+
+        log.log("Summary: restored " + result.restored + ", errors " + result.errors
+                + ", skipped " + result.skipped);
+        result.elapsedMs = System.currentTimeMillis() - started;
+        return result;
+    }
+
+    private static int countJpegs(File dir) {
+        int count = 0;
+        File[] children = dir.listFiles();
+        if (children == null) {
+            return 0;
+        }
+        for (File child : children) {
+            if (child.isDirectory()) {
+                count += countJpegs(child);
+            } else if (child.isFile() && isJpeg(child.getName())) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static void collectBackupJpegs(File dir, List<File> out) {
+        File[] children = dir.listFiles();
+        if (children == null) {
+            return;
+        }
+        for (File child : children) {
+            if (child.isDirectory()) {
+                collectBackupJpegs(child, out);
+            } else if (child.isFile() && isJpeg(child.getName())) {
+                out.add(child);
+            }
+        }
+    }
+
+    private static Map<String, String> readManifest(File manifestFile) {
+        Map<String, String> map = new LinkedHashMap<>();
+        if (!manifestFile.exists()) {
+            return map;
+        }
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                new FileInputStream(manifestFile), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                int tab = line.indexOf('\t');
+                if (tab > 0 && tab < line.length() - 1) {
+                    map.put(line.substring(0, tab), line.substring(tab + 1));
+                }
+            }
+        } catch (Exception ignored) {
+            // A damaged manifest falls back to relative-path restoration.
+        }
+        return map;
+    }
+
+    private static String relativePath(File base, File file) {
+        String baseAbs = base.getAbsolutePath();
+        String abs = file.getAbsolutePath();
+        if (abs.startsWith(baseAbs + File.separator)) {
+            return abs.substring(baseAbs.length() + 1);
+        }
+        return file.getName();
+    }
+
+    private static void appendManifestEntry(StringBuilder manifest, File backupDir,
+                                            File dest, File source) {
+        manifest.append(relativePath(backupDir, dest))
+                .append('\t')
+                .append(source.getAbsolutePath())
+                .append('\n');
+    }
+
+    private static File findImageByName(String name, ScanResult scan) {
+        if (scan != null) {
+            for (File file : scan.allImages) {
+                if (file.getName().equals(name) && file.isFile()) {
+                    return file;
+                }
+            }
+        }
+        File base = resolveBasePath();
+        if (base == null) {
+            return null;
+        }
+        File direct = new File(base, name);
+        if (direct.isFile()) {
+            return direct;
+        }
+        File mediaRoot = new File(base, "Media");
+        for (String dirName : MEDIA_DIRS) {
+            File found = findByNameRecursive(new File(mediaRoot, dirName), name);
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    private static File findByNameRecursive(File dir, String name) {
+        if (dir == null || !dir.exists()) {
+            return null;
+        }
+        File direct = new File(dir, name);
+        if (direct.isFile()) {
+            return direct;
+        }
+        File[] children = dir.listFiles();
+        if (children == null) {
+            return null;
+        }
+        for (File child : children) {
+            if (child.isDirectory()) {
+                File found = findByNameRecursive(child, name);
+                if (found != null) {
+                    return found;
+                }
+            } else if (child.isFile() && child.getName().equals(name)) {
+                return child;
+            }
+        }
+        return null;
     }
 
     private static File uniqueDestination(File dest) {

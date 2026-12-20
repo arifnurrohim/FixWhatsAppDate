@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.2
+
+- Added Restore Backup button that lists snapshots from
+  `/storage/emulated/0/whatsapp_backup_exif` with file counts.
+- Restoring a snapshot copies images back to their original paths, restoring
+  EXIF dates and file modification times; progress and summary are logged.
+- Backups now write `restore_manifest.tsv` mapping backup files to originals.
+- Existing backups without a manifest are restored using their relative paths.
+
 ## 1.0.1
 
 - Added a "How it works" section describing the repair workflow, supported
