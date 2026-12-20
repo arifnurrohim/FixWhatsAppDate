@@ -465,7 +465,7 @@ public final class WhatsAppFixer {
             writer.write("Backup created: " + new Date() + "\n");
             writer.write("Number of files: " + files.size() + "\n");
             writer.write("Original WhatsApp path: " + (basePath != null ? basePath : DEFAULT_BASE) + "\n");
-            writer.write("App version: FixWhatsApp 1.0.0 (with filesystem timestamp sync)\n");
+            writer.write("App: FixWhatsApp (with filesystem timestamp sync)\n");
             writer.write("Created by: Arif Nurrohim\n");
         } catch (Exception e) {
             log.log("Warning: could not write backup_info.txt: " + messageOf(e));

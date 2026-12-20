@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.1
+
+- Added a "How it works" section describing the repair workflow, supported
+  filenames, backup location, and access requirements.
+- Fixed the activity log so it scrolls independently inside the page.
+- Log no longer jumps to the bottom while reading older entries.
+- Added Copy and Clear actions for the activity log.
+- App version is now read from the installed package.
+
 ## 1.0.0
 
 - Initial Android release of FixWhatsApp (`app.arifnurrohim.fixwhatsapp`).

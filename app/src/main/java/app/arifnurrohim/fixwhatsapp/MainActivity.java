@@ -3,6 +3,8 @@ package app.arifnurrohim.fixwhatsapp;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
@@ -18,6 +20,7 @@ import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -27,6 +30,7 @@ import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.Locale;
@@ -70,16 +74,27 @@ public class MainActivity extends Activity {
     private WhatsAppFixer.ScanResult lastScan;
     private boolean busy = false;
     private boolean lastAccessGranted = false;
+    private String appVersion = "1.0.1";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         loadColors();
+        loadVersion();
         setContentView(buildUi());
         updatePermissionUi(false);
-        log("FixWhatsApp 1.0.0");
+        log("FixWhatsApp " + appVersion);
         log("Catppuccin Mocha Lavender");
         log("Ready. Grant storage access and scan WhatsApp images.");
+    }
+
+    private void loadVersion() {
+        try {
+            appVersion = getPackageManager()
+                    .getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception ignored) {
+            // Keep the fallback version string.
+        }
     }
 
     @Override
@@ -380,6 +395,23 @@ public class MainActivity extends Activity {
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         logHeader.addView(logLabel, logLabelLp);
 
+        TextView copyLog = new TextView(this);
+        copyLog.setText("Copy");
+        copyLog.setTextColor(colorLavender);
+        copyLog.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        copyLog.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        copyLog.setPadding(dp(8), dp(4), dp(8), dp(4));
+        copyLog.setOnClickListener(v -> {
+            ClipboardManager clipboard =
+                    (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (clipboard != null) {
+                clipboard.setPrimaryClip(ClipData.newPlainText("FixWhatsApp log",
+                        TextUtils.join("\n", logLines)));
+                Toast.makeText(this, "Activity log copied", Toast.LENGTH_SHORT).show();
+            }
+        });
+        logHeader.addView(copyLog);
+
         TextView clearLog = new TextView(this);
         clearLog.setText("Clear");
         clearLog.setTextColor(colorLavender);
@@ -397,8 +429,11 @@ public class MainActivity extends Activity {
         logScroll = new ScrollView(this);
         logScroll.setBackground(rounded(colorCrust, 12));
         logScroll.setFillViewport(true);
+        logScroll.setVerticalScrollBarEnabled(true);
+        logScroll.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
+        logScroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
         LinearLayout.LayoutParams logScrollLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(210));
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(240));
         logScrollLp.topMargin = dp(10);
         logCard.addView(logScroll, logScrollLp);
 
@@ -407,15 +442,86 @@ public class MainActivity extends Activity {
         logText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         logText.setTypeface(Typeface.MONOSPACE);
         logText.setLineSpacing(dp(3), 1f);
-        logText.setTextIsSelectable(true);
         logText.setPadding(dp(12), dp(12), dp(12), dp(12));
         logScroll.addView(logText, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // Keep drag gestures inside the log instead of letting the outer
+        // ScrollView steal them, otherwise the activity log cannot scroll.
+        View.OnTouchListener keepScroll = (view, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                case MotionEvent.ACTION_MOVE:
+                    view.getParent().requestDisallowInterceptTouchEvent(true);
+                    break;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    view.getParent().requestDisallowInterceptTouchEvent(false);
+                    break;
+                default:
+                    break;
+            }
+            return false;
+        };
+        logScroll.setOnTouchListener(keepScroll);
+        logText.setOnTouchListener(keepScroll);
         container.addView(logCard);
+
+        // About / how it works
+        LinearLayout aboutCard = card(16);
+        aboutCard.addView(sectionLabel("HOW IT WORKS"));
+
+        TextView aboutBody = new TextView(this);
+        aboutBody.setText("FixWhatsApp restores the original date of WhatsApp photos that arrive without EXIF metadata.\n\n"
+                + "1. Scans WhatsApp Images, Statuses, Animated Gifs and .Statuses folders for JPEG files.\n"
+                + "2. Reads each file's EXIF header and flags photos missing DateTime, DateTimeOriginal or DateTimeDigitized.\n"
+                + "3. Extracts the date and time from the WhatsApp filename.\n"
+                + "4. Copies the photos to whatsapp_backup_exif/<timestamp> when backup is enabled.\n"
+                + "5. Writes the EXIF date fields and syncs the file modification time to the same date.\n\n"
+                + "Files are changed in place, so All files access is required. Images whose names contain no valid date are skipped and reported in the log.");
+        aboutBody.setTextColor(getColor(R.color.subtext1));
+        aboutBody.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        aboutBody.setLineSpacing(dp(3), 1f);
+        LinearLayout.LayoutParams aboutBodyLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        aboutBodyLp.topMargin = dp(10);
+        aboutCard.addView(aboutBody, aboutBodyLp);
+
+        TextView supportedLabel = sectionLabel("SUPPORTED FILENAMES");
+        LinearLayout.LayoutParams supportedLabelLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        supportedLabelLp.topMargin = dp(14);
+        aboutCard.addView(supportedLabel, supportedLabelLp);
+
+        TextView patterns = new TextView(this);
+        patterns.setText("IMG-YYYYMMDD-WA*.jpg\n"
+                + "IMG-YYYYMMDD-WA*.jpeg\n"
+                + "IMG_YYYYMMDD_HHMMSS_000.jpg\n"
+                + "IMG_YYYYMMDD_HH_MM_SS.jpg\n"
+                + "PTT-YYYYMMDD-WA*.jpg / .jpeg");
+        patterns.setTextColor(colorText);
+        patterns.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        patterns.setTypeface(Typeface.MONOSPACE);
+        patterns.setLineSpacing(dp(4), 1f);
+        LinearLayout.LayoutParams patternsLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        patternsLp.topMargin = dp(8);
+        aboutCard.addView(patterns, patternsLp);
+
+        TextView aboutNote = new TextView(this);
+        aboutNote.setText("Based on fix_whatsapp_date_create_and_modification.py · FixWhatsApp "
+                + appVersion);
+        aboutNote.setTextColor(colorOverlay0);
+        aboutNote.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        LinearLayout.LayoutParams aboutNoteLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        aboutNoteLp.topMargin = dp(12);
+        aboutCard.addView(aboutNote, aboutNoteLp);
+        container.addView(aboutCard);
 
         // Footer
         TextView footer = new TextView(this);
-        footer.setText("FixWhatsApp 1.0.0 · Catppuccin Mocha Lavender\nCreated by Arif Nurrohim");
+        footer.setText("FixWhatsApp " + appVersion + " · Catppuccin Mocha Lavender\nCreated by Arif Nurrohim");
         footer.setTextColor(colorOverlay0);
         footer.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         footer.setGravity(Gravity.CENTER);
@@ -483,12 +589,20 @@ public class MainActivity extends Activity {
             mainHandler.post(() -> log(message));
             return;
         }
+        boolean stickToBottom = true;
+        View child = logScroll.getChildAt(0);
+        if (child != null && logScroll.getHeight() > 0) {
+            int maxScroll = Math.max(0, child.getHeight() - logScroll.getHeight());
+            stickToBottom = logScroll.getScrollY() >= maxScroll - dp(28);
+        }
         logLines.add(message);
         while (logLines.size() > MAX_LOG_LINES) {
             logLines.remove(0);
         }
         logText.setText(TextUtils.join("\n", logLines));
-        logScroll.post(() -> logScroll.fullScroll(View.FOCUS_DOWN));
+        if (stickToBottom) {
+            logScroll.post(() -> logScroll.fullScroll(View.FOCUS_DOWN));
+        }
     }
 
     private boolean hasStorageAccess() {

@@ -26,14 +26,18 @@ and syncs the filesystem modification time to the same date.
   - `IMG-YYYYMMDD-WA*.jpg` / `.jpeg`
   - `IMG_YYYYMMDD_HH_MM_SS.jpg` and `IMG_YYYYMMDD_HHMMSS_000.jpg`
   - `PTT-YYYYMMDD-WA*.jpg` / `.jpeg`
-- Shows live activity log, progress, and summary counters.
+- Shows live activity log, progress, and summary counters. The log scrolls
+  independently, stays put while you read older entries, and can be copied
+  or cleared.
+- Includes an in-app "How it works" section describing the workflow and
+  supported filenames.
 - Optional backup to `/storage/emulated/0/whatsapp_backup_exif/<timestamp>/`
   before writing EXIF or timestamps.
 - Verifies each EXIF write before counting it as fixed.
 
 ## Usage
 
-1. Install `FixWhatsApp-1.0.0.apk`.
+1. Install `FixWhatsApp-1.0.1.apk`.
 2. Open the app and tap **Grant storage access**. On Android 11+ enable
    **All files access** for FixWhatsApp in the system settings screen.
 3. Tap **Scan WhatsApp Images**.
