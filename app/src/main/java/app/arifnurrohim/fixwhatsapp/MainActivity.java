@@ -76,7 +76,7 @@ public class MainActivity extends Activity {
     private WhatsAppFixer.ScanResult lastScan;
     private boolean busy = false;
     private boolean lastAccessGranted = false;
-    private String appVersion = "1.0.2";
+    private String appVersion = "1.0.3";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {

@@ -446,6 +446,9 @@ public final class WhatsAppFixer {
             log.log("Backup failed: cannot create " + backupDir.getAbsolutePath());
             return null;
         }
+        // Hide backups from gallery / media scanner.
+        ensureNoMedia(BACKUP_BASE);
+        ensureNoMedia(backupDir);
         log.log("Creating backup in: " + backupDir.getAbsolutePath());
         log.log("Total files to backup: " + files.size());
 
@@ -720,6 +723,20 @@ public final class WhatsAppFixer {
             }
         }
         return null;
+    }
+
+    private static void ensureNoMedia(File dir) {
+        try {
+            if (!dir.exists()) {
+                dir.mkdirs();
+            }
+            File nomedia = new File(dir, ".nomedia");
+            if (!nomedia.exists()) {
+                nomedia.createNewFile();
+            }
+        } catch (Exception ignored) {
+            // Not fatal if the marker cannot be written.
+        }
     }
 
     private static File uniqueDestination(File dest) {

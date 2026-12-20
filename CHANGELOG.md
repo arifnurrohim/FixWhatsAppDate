@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.3
+
+- Backup folders now receive a `.nomedia` marker so backups stay hidden from
+  gallery and media scanner apps.
+
 ## 1.0.2
 
 - Added Restore Backup button that lists snapshots from

@@ -32,14 +32,15 @@ and syncs the filesystem modification time to the same date.
 - Includes an in-app "How it works" section describing the workflow and
   supported filenames.
 - Optional backup to `/storage/emulated/0/whatsapp_backup_exif/<timestamp>/`
-  before writing EXIF or timestamps.
+  before writing EXIF or timestamps. The backup folder gets a `.nomedia`
+  marker so gallery and media apps ignore it.
 - Restore Backup button lists saved snapshots and restores a chosen backup,
   including EXIF dates and file modification times.
 - Verifies each EXIF write before counting it as fixed.
 
 ## Usage
 
-1. Install `FixWhatsApp-1.0.2.apk`.
+1. Install `FixWhatsApp-1.0.3.apk`.
 2. Open the app and tap **Grant storage access**. On Android 11+ enable
    **All files access** for FixWhatsApp in the system settings screen.
 3. Tap **Scan WhatsApp Images**.
