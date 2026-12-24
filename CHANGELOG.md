@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.4
+
+- Updated README with usage, supported filenames, backup details, and links to the original Termux script.
+- Added the Apache 2.0 LICENSE file and expanded `.gitignore` for local secrets and build artifacts.
+- Published signed release builds on GitHub Releases.
+
 ## 1.0.3
 
 - Backup folders now receive a `.nomedia` marker so backups stay hidden from

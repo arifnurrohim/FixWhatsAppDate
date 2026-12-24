@@ -1,11 +1,6 @@
-init git to this folder
-username : arifnurrohim
-email : dolls@duck.com
+create repo github FixWhatsAppDate
+link to original script https://github.com/arifnurrohim/Fix-WhatsApp-date-creation-and-modification
 
-can u convert this script fix_whatsapp_date_create_and_modification.py to apk
-app name FixWhatsApp
-package name app.arifnurrohim.fixwhatsapp
-color base https://catppuccin.com/palette/
-using mocha lavender
-
-save this source to this folder
+and update original script repo to link this app repo
+add gitignore unused file or secret file
+add readme.md this feature and how to usage don't add how to build app. reference https://github.com/arifnurrohim/DiskUsageX/blob/master/README.md

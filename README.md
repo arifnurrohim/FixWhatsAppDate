@@ -36,7 +36,7 @@ Grab the latest APK from the [Releases](https://github.com/arifnurrohim/FixWhats
 
 ## Usage
 
-1. Install `FixWhatsApp-1.0.3.apk` from Releases.
+1. Install `FixWhatsApp-1.0.4.apk` from Releases.
 2. Open the app and tap **Grant storage access**. On Android 11+ enable **All files access** for FixWhatsApp in the system settings screen.
 3. Tap **Scan WhatsApp Images** to list total, missing, fixable, and unfixable images.
 4. Keep **Backup before fixing** enabled unless you already have a backup.
