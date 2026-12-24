@@ -1,5 +1,9 @@
 # FixWhatsAppDate
 
+<p align="center">
+  <img src="docs/screenshots/og.png" alt="FixWhatsAppDate — Restore WhatsApp photo dates and timestamps" width="720">
+</p>
+
 An Android app that restores the original date on WhatsApp photos that arrive without EXIF metadata. It reads the date from the WhatsApp filename, writes the EXIF date fields, syncs the file modification time, and keeps a restorable backup — with no ads, no tracking, and no internet permission.
 
 This is the Android port of the Termux script [Fix-WhatsApp-date-creation-and-modification](https://github.com/arifnurrohim/Fix-WhatsApp-date-creation-and-modification).
