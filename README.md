@@ -1,96 +1,92 @@
-# FixWhatsApp
+# FixWhatsAppDate
 
-FixWhatsApp is an Android port of `fix_whatsapp_date_create_and_modification.py`.
-It finds WhatsApp JPEG images that are missing EXIF date fields, derives the
-original date from the WhatsApp filename, optionally backs the images up, then
-writes the EXIF `DateTime`, `DateTimeOriginal`, and `DateTimeDigitized` fields
-and syncs the filesystem modification time to the same date.
+An Android app that restores the original date on WhatsApp photos that arrive without EXIF metadata. It reads the date from the WhatsApp filename, writes the EXIF date fields, syncs the file modification time, and keeps a restorable backup — with no ads, no tracking, and no internet permission.
 
-- App name: **FixWhatsApp**
+This is the Android port of the Termux script [Fix-WhatsApp-date-creation-and-modification](https://github.com/arifnurrohim/Fix-WhatsApp-date-creation-and-modification).
+
+## Download
+
+Grab the latest APK from the [Releases](https://github.com/arifnurrohim/FixWhatsAppDate/releases/latest) page.
+
+- App name: `FixWhatsApp`
 - Package: `app.arifnurrohim.fixwhatsapp`
-- Min SDK: 26 (Android 8.0)
-- Target SDK: 34
+- Minimum Android: 8.0 (API 26)
+- Target Android: 14 (API 34)
 - Theme: Catppuccin Mocha with Lavender (`#b4befe`) accent
 
 ## Features
 
-- Scans the WhatsApp media folders:
-  - `/storage/emulated/0/Android/media/com.whatsapp/WhatsApp`
+- Scans WhatsApp media folders for JPEG images:
   - `Media/WhatsApp Images`
   - `Media/WhatsApp Statuses`
   - `Media/WhatsApp Animated Gifs`
   - `Media/.Statuses`
-- Falls back to alternative WhatsApp paths such as `/storage/emulated/0/WhatsApp`.
-- Detects images without `DateTime`, `DateTimeOriginal`, or `DateTimeDigitized`.
-- Parses dates from these filename patterns:
+- Falls back to alternative WhatsApp locations such as `/storage/emulated/0/WhatsApp`.
+- Detects photos missing `DateTime`, `DateTimeOriginal`, or `DateTimeDigitized`.
+- Extracts dates from WhatsApp filename patterns:
   - `IMG-YYYYMMDD-WA*.jpg` / `.jpeg`
-  - `IMG_YYYYMMDD_HH_MM_SS.jpg` and `IMG_YYYYMMDD_HHMMSS_000.jpg`
+  - `IMG_YYYYMMDD_HH_MM_SS.jpg`
+  - `IMG_YYYYMMDD_HHMMSS_000.jpg`
   - `PTT-YYYYMMDD-WA*.jpg` / `.jpeg`
-- Shows live activity log, progress, and summary counters. The log scrolls
-  independently, stays put while you read older entries, and can be copied
-  or cleared.
-- Includes an in-app "How it works" section describing the workflow and
-  supported filenames.
-- Optional backup to `/storage/emulated/0/whatsapp_backup_exif/<timestamp>/`
-  before writing EXIF or timestamps. The backup folder gets a `.nomedia`
-  marker so gallery and media apps ignore it.
-- Restore Backup button lists saved snapshots and restores a chosen backup,
-  including EXIF dates and file modification times.
-- Verifies each EXIF write before counting it as fixed.
+- Writes EXIF dates and sets the filesystem modification time to match, so gallery apps sort photos by their real date.
+- Optional backup before fixing to `/storage/emulated/0/whatsapp_backup_exif/<timestamp>/`; the folder gets a `.nomedia` marker so gallery apps ignore it.
+- **Restore Backup** lists saved snapshots and copies a chosen backup back to the original locations, including EXIF dates and file timestamps.
+- Scrollable activity log with Copy and Clear actions, live progress, counters, and an in-app "How it works" section.
+- Fully offline: no internet permission.
 
 ## Usage
 
-1. Install `FixWhatsApp-1.0.3.apk`.
-2. Open the app and tap **Grant storage access**. On Android 11+ enable
-   **All files access** for FixWhatsApp in the system settings screen.
-3. Tap **Scan WhatsApp Images**.
-4. Review the counts and log, then tap **Fix Missing Dates**.
-5. Keep **Backup before fixing** enabled unless you have your own backup.
-6. To undo a fix, tap **Restore Backup**, pick a snapshot, and confirm.
+1. Install `FixWhatsApp-1.0.3.apk` from Releases.
+2. Open the app and tap **Grant storage access**. On Android 11+ enable **All files access** for FixWhatsApp in the system settings screen.
+3. Tap **Scan WhatsApp Images** to list total, missing, fixable, and unfixable images.
+4. Keep **Backup before fixing** enabled unless you already have a backup.
+5. Tap **Fix Missing Dates** and confirm. Progress and results appear in the activity log.
+6. To undo a fix, tap **Restore Backup**, choose a snapshot, and confirm.
 
-## Build
+## Supported Filename Patterns
 
-Requires Android SDK build-tools (`aapt2`, `d8`, `zipalign`, `apksigner`),
-`javac`, and an Android platform `android.jar` (API 34+).
+| Pattern | Example | Time used |
+| --- | --- | --- |
+| `IMG-YYYYMMDD-WA*.jpg` | `IMG-20240601-WA0001.jpg` | 12:00:00 |
+| `IMG-YYYYMMDD-WA*.jpeg` | `IMG-20240601-WA0001.jpeg` | 12:00:00 |
+| `IMG_YYYYMMDD_HH_MM_SS.jpg` | `IMG_20240601_23_05_13.jpg` | From filename |
+| `IMG_YYYYMMDD_HHMMSS_000.jpg` | `IMG_20240601_230513_000.jpg` | From filename |
+| `PTT-YYYYMMDD-WA*.jpg` / `.jpeg` | `PTT-20240601-WA0001.jpg` | 12:00:00 |
 
-```bash
-bash tools/build.sh
+Images that do not match a pattern or contain an invalid date are skipped and reported in the log.
+
+## Backup and Restore
+
+Backups are stored at:
+
+```
+/storage/emulated/0/whatsapp_backup_exif/
+├── .nomedia
+└── YYYYMMDD_HHMMSS/
+    ├── .nomedia
+    ├── Android/media/com.whatsapp/WhatsApp/...
+    ├── backup_info.txt
+    └── restore_manifest.tsv
 ```
 
-The script reads `version.properties` and signs with `release.keystore` using
-the credentials in `env_fixwhatsapp`. The output is
-`build/FixWhatsApp-<version>.apk` and a copy in the project root.
+Restoring overwrites images at their original paths with the backup copies, including EXIF dates and file modification times. Older backups without `restore_manifest.tsv` are restored using their preserved relative paths.
 
-Regenerate legacy launcher icons with:
+## Permissions
 
-```bash
-python3 tools/gen_icons.py
-```
+- `MANAGE_EXTERNAL_STORAGE` (and legacy read/write storage on older Android versions) — required to scan WhatsApp images and update their EXIF headers and file timestamps in place
+- No internet permission; the app works fully offline
 
-## Project layout
+## Original Script
 
-- `app/src/main/java/app/arifnurrohim/fixwhatsapp/MainActivity.java` - UI
-- `app/src/main/java/app/arifnurrohim/fixwhatsapp/WhatsAppFixer.java` - core logic
-- `app/src/main/res/` - Catppuccin Mocha Lavender theme, strings, icons
-- `fix_whatsapp_date_create_and_modification.py` - original Termux script
-- `tools/build.sh` - APK build script
-- `tools/gen_icons.py` - launcher icon generator
-
-## Palette (Catppuccin Mocha)
-
-| Role | Hex |
-| --- | --- |
-| Base | `#1e1e2e` |
-| Mantle | `#181825` |
-| Crust | `#11111b` |
-| Surface 0 | `#313244` |
-| Surface 1 | `#45475a` |
-| Surface 2 | `#585b70` |
-| Text | `#cdd6f4` |
-| Subtext 0 | `#a6adc8` |
-| Lavender (accent) | `#b4befe` |
+The Termux/Python version lives at [arifnurrohim/Fix-WhatsApp-date-creation-and-modification](https://github.com/arifnurrohim/Fix-WhatsApp-date-creation-and-modification). Use it if you prefer running the fixer from a terminal with Python and Pillow.
 
 ## Credits
 
-Created by Arif Nurrohim. Original Python script developed for Termux using
-Pillow; Android version uses the platform `ExifInterface` and file APIs.
+Created by [Arif Nurrohim](https://github.com/arifnurrohim).
+
+- Original Termux script: [Fix-WhatsApp-date-creation-and-modification](https://github.com/arifnurrohim/Fix-WhatsApp-date-creation-and-modification)
+- Palette: [Catppuccin](https://catppuccin.com/palette/) (Mocha, Lavender accent)
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).
