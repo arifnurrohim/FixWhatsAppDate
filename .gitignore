@@ -17,3 +17,6 @@ local.properties
 Thumbs.db
 __pycache__/
 *.pyc
+
+fix_whatsapp_date_create_and_modification.py
+notes.md
